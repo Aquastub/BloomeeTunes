@@ -3,10 +3,9 @@ use crate::api::plugin::registrar::get_plugin_type_from_string;
 use crate::api::plugin::types::{PluginInstallResult, PluginInstallStatus};
 use anyhow::{Context, Result};
 use std::cmp::Ordering;
-use std::fs::File;
-use std::io::BufReader;
-use tar::Archive;
-use zstd::stream::read::Decoder;
+use std::fs::{self, File};
+use std::io::{BufReader, Write};
+use zip::ZipArchive;
 
 fn parse_version_int(version: &str) -> Option<u64> {
     let trimmed = version.trim();
@@ -31,7 +30,7 @@ pub async fn unpack_and_read_manifest(
         now_nanos
     );
 
-    unpack_plugin(archive_path, &temp_plugin_dir, Some("bex")).await?;
+    unpack_plugin(archive_path, &temp_plugin_dir, Some("sspl")).await?;
 
     let manifest_path = format!("{}/manifest.json", temp_plugin_dir);
     let manifest = Manifest::from_file(&manifest_path)
@@ -93,15 +92,7 @@ pub async fn install_plugin(
         .await
         .with_context(|| format!("Failed to create directory '{}'", plugin_install_dir))?;
 
-    for file in ["manifest.json", "plugin.wasm", "plugin.wit"] {
-        let source = format!("{}/{}", temp_plugin_dir, file);
-        let dest = format!("{}/{}", plugin_install_dir, file);
-        if std::path::Path::new(&source).exists() {
-            tokio::fs::copy(&source, &dest)
-                .await
-                .with_context(|| format!("Failed to copy {}", file))?;
-        }
-    }
+    copy_plugin_tree(temp_plugin_dir, &plugin_install_dir).await?;
 
     Ok((manifest.id.clone(), status))
 }
@@ -222,15 +213,75 @@ pub async fn unpack_plugin(
     tokio::task::spawn_blocking(move || -> Result<()> {
         let file = File::open(&archive_path_owned)
             .with_context(|| format!("Failed to open '{}'", archive_path_owned))?;
-        let decoder =
-            Decoder::new(BufReader::new(file)).with_context(|| "Failed to create decoder")?;
-        Archive::new(decoder)
-            .unpack(&output_folder_owned)
-            .with_context(|| format!("Failed to unpack to '{}'", output_folder_owned))?;
+        let mut archive = ZipArchive::new(BufReader::new(file))
+            .with_context(|| "Invalid .sspl ZIP archive")?;
+        if archive.len() > 1024 {
+            anyhow::bail!("Plugin package contains too many entries (maximum 1024)");
+        }
+
+        let root = std::path::Path::new(&output_folder_owned);
+        fs::create_dir_all(root)?;
+        let mut total_uncompressed: u64 = 0;
+
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index)
+                .with_context(|| format!("Could not read ZIP entry {}", index))?;
+            let relative = entry.enclosed_name()
+                .ok_or_else(|| anyhow::anyhow!("Unsafe path in plugin archive"))?
+                .to_path_buf();
+
+            if entry.unix_mode().map(|mode| (mode & 0o170000) == 0o120000).unwrap_or(false) {
+                anyhow::bail!("Symbolic links are not allowed in .sspl packages");
+            }
+
+            total_uncompressed = total_uncompressed.saturating_add(entry.size());
+            if total_uncompressed > 128 * 1024 * 1024 {
+                anyhow::bail!("Plugin package exceeds the 128 MiB unpacked size limit");
+            }
+
+            let destination = root.join(relative);
+            if entry.is_dir() {
+                fs::create_dir_all(&destination)?;
+                continue;
+            }
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut output = File::create(&destination)?;
+            std::io::copy(&mut entry, &mut output)
+                .with_context(|| format!("Could not extract '{}'", destination.display()))?;
+            output.flush()?;
+        }
         Ok(())
     })
     .await??;
 
+    Ok(())
+}
+
+async fn copy_plugin_tree(source: &str, destination: &str) -> Result<()> {
+    let source = source.to_string();
+    let destination = destination.to_string();
+    tokio::task::spawn_blocking(move || -> Result<()> {
+        fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> Result<()> {
+            fs::create_dir_all(to)?;
+            for entry in fs::read_dir(from)? {
+                let entry = entry?;
+                let path = entry.path();
+                let target = to.join(entry.file_name());
+                let metadata = fs::symlink_metadata(&path)?;
+                if metadata.file_type().is_symlink() {
+                    anyhow::bail!("Symlinks are not allowed in installed plugins");
+                } else if metadata.is_dir() {
+                    copy_dir(&path, &target)?;
+                } else if metadata.is_file() {
+                    fs::copy(&path, &target)?;
+                }
+            }
+            Ok(())
+        }
+        copy_dir(std::path::Path::new(&source), std::path::Path::new(&destination))
+    }).await??;
     Ok(())
 }
 
@@ -241,7 +292,7 @@ pub fn scan_bex_files(directory: &str) -> Result<Vec<String>> {
 
     for path in paths {
         let path = path.with_context(|| "Failed to read entry")?.path();
-        if path.extension().and_then(|s| s.to_str()) == Some("bex") {
+        if path.extension().and_then(|s| s.to_str()) == Some("sspl") {
             if let Some(path_str) = path.to_str() {
                 files.push(path_str.to_string());
             }
