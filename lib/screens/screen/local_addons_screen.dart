@@ -16,7 +16,7 @@ class LocalAddonsScreen extends StatelessWidget {
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: const ['bex'],
+        allowedExtensions: const ['sspl'],
         dialogTitle: 'Import a local ShineStream add-on',
       );
       if (picked == null || picked.files.isEmpty) return;
@@ -90,7 +90,7 @@ class LocalAddonsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Import a .bex package from your device, then enable it below to test it. This workspace is separate from the remote add-on catalogue.',
+                            'Import a .sspl package from your device, then enable it below to test it. This workspace is separate from the remote add-on catalogue.',
                             style: TextStyle(
                               color: Default_Theme.primaryColor1
                                   .withValues(alpha: .72),
@@ -103,7 +103,7 @@ class LocalAddonsScreen extends StatelessWidget {
                                 ? null
                                 : () => _importAddon(context),
                             icon: const Icon(Icons.file_open_rounded),
-                            label: const Text('Import local .bex file'),
+                            label: const Text('Import local .sspl file'),
                           ),
                         ],
                       ),
@@ -158,7 +158,7 @@ class LocalAddonsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Import a local .bex file to start testing.',
+                                      'Import a local .sspl file to start testing.',
                                       style: TextStyle(
                                         color: Default_Theme.primaryColor1
                                             .withValues(alpha: .6),
