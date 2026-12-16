@@ -52,12 +52,11 @@ The initial package format reuses manifest version 1 and the current required fi
 
 1. Create a standard ZIP archive and give it the `.sspl` extension.
 2. Place `sspl.json` and `manifest.json` at the archive root. The marker must identify `shinestream-plugin` format version `1`.
-3. `.adinst` and `.bex` archives are rejected, even if renamed to `.sspl`.
-
-4. Use relative paths only. Absolute paths and parent-directory traversal are rejected.
+3. Use relative paths only. Absolute paths and parent-directory traversal are rejected.
 5. Symbolic links are rejected.
 6. Packages are limited to 1,024 entries and 128 MiB of uncompressed content.
 7. Do not include credentials, private keys, build caches, or unnecessary source maps.
+8. `.adinst` and `.bex` archives are rejected, even if renamed to `.sspl`.
 
 ## Runtime status
 
