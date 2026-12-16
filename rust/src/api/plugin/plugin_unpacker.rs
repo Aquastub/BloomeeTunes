@@ -34,11 +34,20 @@ pub async fn unpack_and_read_manifest(
 
     // SSPL has an internal ShineStream marker; renaming another archive is not conversion.
     let marker_path = std::path::Path::new(&temp_plugin_dir).join("sspl.json");
-    let marker_content = tokio::fs::read_to_string(&marker_path)
-        .await
-        .with_context(|| "Invalid .sspl package: missing root sspl.json marker")?;
-    let marker: serde_json::Value = serde_json::from_str(&marker_content)
-        .with_context(|| "Invalid .sspl package marker JSON")?;
+    let marker_content = match tokio::fs::read_to_string(&marker_path).await {
+        Ok(content) => content,
+        Err(_) => {
+            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
+            anyhow::bail!("Invalid .sspl package: missing root sspl.json marker");
+        }
+    };
+    let marker: serde_json::Value = match serde_json::from_str(&marker_content) {
+        Ok(marker) => marker,
+        Err(_) => {
+            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
+            anyhow::bail!("Invalid .sspl package marker JSON");
+        }
+    };
     if marker.get("format").and_then(|value| value.as_str()) != Some("shinestream-plugin")
         || marker.get("format_version").and_then(|value| value.as_u64()) != Some(1)
     {
@@ -47,9 +56,13 @@ pub async fn unpack_and_read_manifest(
     }
 
     let manifest_path = format!("{}/manifest.json", temp_plugin_dir);
-    let manifest = Manifest::from_file(&manifest_path)
-        .await
-        .with_context(|| format!("Failed to load manifest from {}", manifest_path))?;
+    let manifest = match Manifest::from_file(&manifest_path).await {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
+            return Err(error).with_context(|| format!("Failed to load manifest from {}", manifest_path));
+        }
+    };
     for required_file in ["plugin.js", "plugin.wasm", "plugin.wit"] {
         let required_path = std::path::Path::new(&temp_plugin_dir).join(required_file);
         if !required_path.is_file() {
