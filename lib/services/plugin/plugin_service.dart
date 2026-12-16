@@ -182,7 +182,7 @@ class PluginService {
     }
   }
 
-  /// Install a packed plugin (.bex file).
+  /// Install a packed plugin (.sspl file).
   ///
   /// Returns [PluginInstallResult] with status and plugin ID.
   /// Throws [PluginInstallException] on failure.
@@ -192,6 +192,11 @@ class PluginService {
     String? policyCountryCode,
   }) async {
     try {
+      if (p.extension(packedFilePath).toLowerCase() != '.sspl') {
+        throw PluginInstallException(
+          message: 'Unsupported add-on package. ShineStream expects a .sspl ZIP package.',
+        );
+      }
       final packedManifest = await _readPackedManifest(packedFilePath);
       var countryCode =
           CountryInfoService.normalizeCountryCode(policyCountryCode);
@@ -245,7 +250,7 @@ class PluginService {
     }
   }
 
-  /// Inspect a packed plugin (.bex file) without installing.
+  /// Inspect a packed plugin (.sspl file) without installing.
   ///
   /// Returns the plugin's [Manifest] for pre-install verification.
   Future<Manifest> inspectPlugin({required String packedFilePath}) async {
@@ -322,7 +327,7 @@ class PluginService {
     log('Plugin deleted: $pluginId', name: 'PluginService');
   }
 
-  /// Scan a directory for .bex (packed plugin) files.
+  /// Scan a directory for .sspl (packed plugin) files.
   Future<List<String>> scanBexFiles(String directory) async {
     return bridge.scanBexFiles(directory: directory);
   }
