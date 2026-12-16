@@ -18,13 +18,13 @@ class AppTheme {
       TextStyle(fontFamily: "FontAwesome-Solids");
 
   // ── Colors ──────────────────────────────────────────────────────────────────
-  static const themeColor = Color(0xFF0A040C);
-  static const primaryColor1 = Color(0xFFDAEAF7);
-  static const primaryColor2 = Color.fromARGB(255, 242, 231, 240);
-  static const accentColor1 = Color(0xFF0EA5E0);
-  static const accentColor1light = Color(0xFF18C9ED);
-  static const accentColor2 = Color(0xFFFE385E);
-  static const successColor = Color(0xFF5EFF43);
+  static const themeColor = Color(0xFF0A1730);
+  static const primaryColor1 = Color(0xFFFFFFFF);
+  static const primaryColor2 = Color(0xFFE8EEF8);
+  static const accentColor1 = Color(0xFFFFD43B);
+  static const accentColor1light = Color(0xFFFFE27A);
+  static const accentColor2 = Color(0xFFFFD43B);
+  static const successColor = Color(0xFF7DDBA3);
 
   // ── Theme Data ───────────────────────────────────────────────────────────────
   ThemeData get defaultThemeData {
