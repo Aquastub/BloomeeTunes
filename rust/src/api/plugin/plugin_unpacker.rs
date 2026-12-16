@@ -37,6 +37,14 @@ pub async fn unpack_and_read_manifest(
         .await
         .with_context(|| format!("Failed to load manifest from '{}'", manifest_path))?;
 
+    for required_file in ["plugin.js", "plugin.wasm", "plugin.wit"] {
+        let required_path = std::path::Path::new(&temp_plugin_dir).join(required_file);
+        if !required_path.is_file() {
+            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
+            anyhow::bail!("Invalid .sspl package: missing {}", required_file);
+        }
+    }
+
     Ok((manifest, temp_plugin_dir))
 }
 
