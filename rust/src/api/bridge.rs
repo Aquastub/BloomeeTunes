@@ -250,11 +250,11 @@ pub async fn install_packed_plugin(
 
 #[frb]
 pub fn scan_bex_files(directory: String) -> Result<Vec<String>, String> {
-    crate::api::plugin::plugin_unpacker::scan_bex_files(&directory)
+    crate::api::plugin::plugin_unpacker::scan_sspl_files(&directory)
         .map_err(|e| format!("Failed to scan directory: {}", e))
 }
 
-/// Inspect a packed plugin (.bex) file and return its manifest without installing.
+/// Inspect a packed plugin (.sspl) file and return its manifest without installing.
 /// This is used for pre-install security checks (e.g., impersonation detection).
 /// Returns the manifest and cleans up the temporary files.
 #[frb]
