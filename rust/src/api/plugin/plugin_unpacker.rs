@@ -32,11 +32,24 @@ pub async fn unpack_and_read_manifest(
 
     unpack_plugin(archive_path, &temp_plugin_dir, Some("sspl")).await?;
 
+    // SSPL has an internal ShineStream marker; renaming another archive is not conversion.
+    let marker_path = std::path::Path::new(&temp_plugin_dir).join("sspl.json");
+    let marker_content = tokio::fs::read_to_string(&marker_path)
+        .await
+        .with_context(|| "Invalid .sspl package: missing root sspl.json marker")?;
+    let marker: serde_json::Value = serde_json::from_str(&marker_content)
+        .with_context(|| "Invalid .sspl package marker JSON")?;
+    if marker.get("format").and_then(|value| value.as_str()) != Some("shinestream-plugin")
+        || marker.get("format_version").and_then(|value| value.as_u64()) != Some(1)
+    {
+        let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
+        anyhow::bail!("Unsupported package format: expected ShineStream SSPL version 1");
+    }
+
     let manifest_path = format!("{}/manifest.json", temp_plugin_dir);
     let manifest = Manifest::from_file(&manifest_path)
         .await
-        .with_context(|| format!("Failed to load manifest from '{}'", manifest_path))?;
-
+        .with_context(|| format!("Failed to load manifest from {}", manifest_path))?;
     for required_file in ["plugin.js", "plugin.wasm", "plugin.wit"] {
         let required_path = std::path::Path::new(&temp_plugin_dir).join(required_file);
         if !required_path.is_file() {
@@ -293,7 +306,7 @@ async fn copy_plugin_tree(source: &str, destination: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn scan_bex_files(directory: &str) -> Result<Vec<String>> {
+pub fn scan_sspl_files(directory: &str) -> Result<Vec<String>> {
     let mut files = Vec::new();
     let paths = std::fs::read_dir(directory)
         .with_context(|| format!("Failed to read directory '{}'", directory))?;
