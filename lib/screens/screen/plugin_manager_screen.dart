@@ -18,6 +18,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:Bloomee/l10n/app_localizations.dart';
 import 'package:icons_plus/icons_plus.dart';
 import 'package:Bloomee/screens/screen/home_views/plugin_repository_view.dart';
+import 'package:Bloomee/screens/screen/local_addons_screen.dart';
 import 'package:Bloomee/plugins/blocs/repository/plugin_repository_cubit.dart';
 import 'package:Bloomee/plugins/utils/plugin_constants.dart';
 
@@ -55,7 +56,7 @@ class _PluginManagerScreenState extends State<PluginManagerScreen> {
       create: (context) =>
           PluginRepositoryCubit(ServiceLocator.pluginRepositoryService),
       child: DefaultTabController(
-        length: 2,
+        length: 3,
         child: Scaffold(
           backgroundColor: Default_Theme.themeColor,
           appBar: _buildAppBar(context, l10n),
@@ -64,6 +65,7 @@ class _PluginManagerScreenState extends State<PluginManagerScreen> {
             children: [
               _buildInstalledPluginsTab(context, l10n),
               const PluginRepositoryView(),
+              const LocalAddonsScreen(),
             ],
           ),
         ),
@@ -201,9 +203,10 @@ class _PluginManagerScreenState extends State<PluginManagerScreen> {
                     letterSpacing: -0.2),
                 unselectedLabelStyle:
                     const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
-                tabs: [
-                  Tab(text: l10n.pluginManagerTabInstalled),
-                  Tab(text: l10n.pluginManagerTabStore),
+                tabs: const [
+                  Tab(text: 'Installed'),
+                  Tab(text: 'Add-on Store'),
+                  Tab(text: 'Local Addons'),
                 ],
               ),
             ),
