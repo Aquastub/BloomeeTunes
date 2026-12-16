@@ -180,10 +180,11 @@ Future<PluginInstallResult> installPackedPlugin(
         policyCountryCode: policyCountryCode,
         manager: manager);
 
+/// Scan a directory for ShineStream .sspl packages.
 Future<List<String>> scanBexFiles({required String directory}) =>
     RustLib.instance.api.crateApiBridgeScanBexFiles(directory: directory);
 
-/// Inspect a packed plugin (.bex) file and return its manifest without installing.
+/// Inspect a packed plugin (.sspl) file and return its manifest without installing.
 /// This is used for pre-install security checks (e.g., impersonation detection).
 /// Returns the manifest and cleans up the temporary files.
 Future<Manifest> inspectPackedPlugin(
