@@ -32,29 +32,6 @@ pub async fn unpack_and_read_manifest(
 
     unpack_plugin(archive_path, &temp_plugin_dir, Some("sspl")).await?;
 
-    // SSPL has an internal ShineStream marker; renaming another archive is not conversion.
-    let marker_path = std::path::Path::new(&temp_plugin_dir).join("sspl.json");
-    let marker_content = match tokio::fs::read_to_string(&marker_path).await {
-        Ok(content) => content,
-        Err(_) => {
-            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
-            anyhow::bail!("Invalid .sspl package: missing root sspl.json marker");
-        }
-    };
-    let marker: serde_json::Value = match serde_json::from_str(&marker_content) {
-        Ok(marker) => marker,
-        Err(_) => {
-            let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
-            anyhow::bail!("Invalid .sspl package marker JSON");
-        }
-    };
-    if marker.get("format").and_then(|value| value.as_str()) != Some("shinestream-plugin")
-        || marker.get("format_version").and_then(|value| value.as_u64()) != Some(1)
-    {
-        let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
-        anyhow::bail!("Unsupported package format: expected ShineStream SSPL version 1");
-    }
-
     let manifest_path = format!("{}/manifest.json", temp_plugin_dir);
     let manifest = match Manifest::from_file(&manifest_path).await {
         Ok(manifest) => manifest,
