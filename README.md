@@ -27,7 +27,7 @@ ShineStream is an independent music-player project built from the existing Bloom
 
 Open **Plugin Manager → Local Addons** to import a local `.sspl` file. Imported packages are installed without automatically enabling them. Use **Test** to load an add-on into the existing plugin runtime, or **Stop test** to unload it.
 
-The current workspace lists installed add-ons available to test; it does not yet persist whether each package originally came from a local file or the remote catalogue. The installer accepts only `.sspl` ZIP archives with the required ShineStream `sspl.json` format marker, then validates `manifest.json`, `plugin.js`, `plugin.wasm`, and `plugin.wit`. Renamed `.adinst` and `.bex` archives are rejected. The current runtime still executes the WebAssembly component; JavaScript runtime integration is not complete yet. See [the SSPL format specification](docs/SSPL_FORMAT.md).
+The current workspace lists installed add-ons available to test; it does not yet persist whether each package originally came from a local file or the remote catalogue. The installer accepts `.sspl` ZIP archives using the same internal package layout, `manifest.json` schema, and plugin API as the former `.bex` packages. The extension is now `.sspl`; the internal plugin files and runtime contract remain unchanged. `.adinst` packages are a different format and are not compatible. The current runtime still executes the WebAssembly component; JavaScript runtime integration is not complete yet. See [the SSPL format specification](docs/SSPL_FORMAT.md).
 
 ## Technology
 
