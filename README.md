@@ -8,7 +8,7 @@ ShineStream is an independent music-player project built from the existing Bloom
 
 - **Playback first:** preserve the existing audio engine, queue, library, lyrics, downloads, and platform integrations while the interface is reshaped.
 - **ShineStream identity:** deep navy, white, and warm yellow as the core brand palette.
-- **Local Addons:** a dedicated test bench for importing `.bex` packages from device storage and enabling them for testing.
+- **Local Addons:** a dedicated test bench for importing `.sspl` packages from device storage and enabling them for testing.
 - **Separate catalogue:** the remote add-on store remains separate from local package testing.
 - **Cross-platform:** Flutter UI with the existing Rust-backed plugin runtime.
 
@@ -25,9 +25,9 @@ ShineStream is an independent music-player project built from the existing Bloom
 
 ## Local Addons
 
-Open **Plugin Manager → Local Addons** to import a local `.bex` file. Imported packages are installed without automatically enabling them. Use **Test** to load an add-on into the existing plugin runtime, or **Stop test** to unload it.
+Open **Plugin Manager → Local Addons** to import a local `.sspl` file. Imported packages are installed without automatically enabling them. Use **Test** to load an add-on into the existing plugin runtime, or **Stop test** to unload it.
 
-The current workspace lists installed add-ons available to test; it does not yet persist whether each package originally came from a local file or the remote catalogue. Add-on execution continues to use the existing Rust-backed plugin runtime.
+The current workspace lists installed add-ons available to test; it does not yet persist whether each package originally came from a local file or the remote catalogue. The installer extracts `.sspl` ZIP archives and validates `manifest.json`, `plugin.js`, `plugin.wasm`, and `plugin.wit`. The current runtime still executes the WebAssembly component; JavaScript runtime integration is not complete yet. See [the SSPL format specification](docs/SSPL_FORMAT.md).
 
 ## Technology
 
