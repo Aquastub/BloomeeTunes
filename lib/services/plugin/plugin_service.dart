@@ -182,7 +182,7 @@ class PluginService {
     }
   }
 
-  /// Install a packed plugin (.sspl file).
+  /// Install a ShineStream packed plugin (.sspl file) using the existing plugin package layout.
   ///
   /// Returns [PluginInstallResult] with status and plugin ID.
   /// Throws [PluginInstallException] on failure.
@@ -250,7 +250,7 @@ class PluginService {
     }
   }
 
-  /// Inspect a packed plugin (.sspl file) without installing.
+  /// Inspect a ShineStream packed plugin (.sspl file) without installing.
   ///
   /// Returns the plugin's [Manifest] for pre-install verification.
   Future<Manifest> inspectPlugin({required String packedFilePath}) async {
@@ -327,8 +327,8 @@ class PluginService {
     log('Plugin deleted: $pluginId', name: 'PluginService');
   }
 
-  /// Scan a directory for .sspl (packed plugin) files.
-  Future<List<String>> scanBexFiles(String directory) async {
+  /// Scan a directory for ShineStream .sspl packages.
+  Future<List<String>> scanSsplFiles(String directory) async {
     return bridge.scanBexFiles(directory: directory);
   }
 
