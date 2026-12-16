@@ -20,7 +20,7 @@ class UnloadPlugin extends PluginEvent {
   const UnloadPlugin({required this.pluginId, required this.pluginType});
 }
 
-/// Install a packed plugin (.bex file).
+/// Install a packed ShineStream plugin (.sspl file).
 class InstallPlugin extends PluginEvent {
   final String packedFilePath;
   final bool shouldLoad;
