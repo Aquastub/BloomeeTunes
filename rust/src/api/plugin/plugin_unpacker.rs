@@ -1,4 +1,4 @@
-use crate::api::plugin::manifest::{Manifest, CURRENT_MANIFEST_VERSION};
+use crate::api::plugin::manifest::{Manifest, PluginRuntime, CURRENT_MANIFEST_VERSION};
 use crate::api::plugin::registrar::get_plugin_type_from_string;
 use crate::api::plugin::types::{PluginInstallResult, PluginInstallStatus};
 use anyhow::{Context, Result};
@@ -40,11 +40,19 @@ pub async fn unpack_and_read_manifest(
             return Err(error).with_context(|| format!("Failed to load manifest from {}", manifest_path));
         }
     };
-    for required_file in ["plugin.js", "plugin.wasm", "plugin.wit"] {
+    let required_files: &[&str] = match manifest.runtime {
+        PluginRuntime::Wasm => &["plugin.js", "plugin.wasm", "plugin.wit"],
+        PluginRuntime::Python => &["plugin.py"],
+    };
+    for required_file in required_files {
         let required_path = std::path::Path::new(&temp_plugin_dir).join(required_file);
         if !required_path.is_file() {
             let _ = tokio::fs::remove_dir_all(&temp_plugin_dir).await;
-            anyhow::bail!("Invalid .sspl package: missing {}", required_file);
+            anyhow::bail!(
+                "Invalid .sspl package for {:?} runtime: missing {}",
+                manifest.runtime,
+                required_file
+            );
         }
     }
 
@@ -167,6 +175,16 @@ pub async fn install_packed_plugin(
     cleanup().await;
 
     let (plugin_id, status) = install_res?;
+
+    if should_load && manifest.runtime == PluginRuntime::Python {
+        return Ok(PluginInstallResult {
+            status: PluginInstallStatus::Failed,
+            plugin_id,
+            error: Some(
+                "Python add-ons are recognized and installed, but the Python execution bridge is not enabled in this build yet.".to_string()
+            ),
+        });
+    }
 
     if should_load {
         if let Some(plugin_mgr) = manager {
