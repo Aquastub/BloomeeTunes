@@ -105,29 +105,26 @@ class PythonRuntimeService {
   Future<List<(String, List<String>)>> _pythonCandidates() async {
     final executableDirectory = File(Platform.resolvedExecutable).parent;
     final support = await getApplicationSupportDirectory();
-    final paths = <String>[];
-    if (Platform.isWindows) {
-      paths.addAll([
-        p.join(executableDirectory.path, 'python', 'python.exe'),
-        p.join(executableDirectory.path, 'data', 'python', 'python.exe'),
-        p.join(support.path, 'shinestream', 'python', 'python.exe'),
-      ]);
-    } else if (Platform.isMacOS) {
-      paths.addAll([
-        p.join(executableDirectory.path, '..', 'Frameworks', 'python', 'bin', 'python3'),
-        p.join(executableDirectory.path, 'python', 'bin', 'python3'),
-        p.join(support.path, 'shinestream', 'python', 'bin', 'python3'),
-      ]);
-    } else {
-      paths.addAll([
-        p.join(executableDirectory.path, 'python', 'bin', 'python3'),
-        p.join(executableDirectory.path, 'lib', 'python', 'bin', 'python3'),
-        p.join(support.path, 'shinestream', 'python', 'bin', 'python3'),
-      ]);
-    }
+    final roots = <String>[
+      p.join(executableDirectory.path, 'python'),
+      p.join(executableDirectory.path, 'data', 'python'),
+      if (Platform.isMacOS)
+        p.join(executableDirectory.path, '..', 'Frameworks', 'python'),
+      p.join(support.path, 'shinestream', 'python'),
+    ];
     final candidates = <(String, List<String>)>[];
-    for (final path in paths) {
-      if (await File(path).exists()) candidates.add((path, const []));
+    final executableNames = Platform.isWindows
+        ? const {'python.exe'}
+        : const {'python3', 'python3.11'};
+    for (final rootPath in roots) {
+      final root = Directory(rootPath);
+      if (!await root.exists()) continue;
+      await for (final entity in root.list(recursive: true, followLinks: false)) {
+        if (entity is File &&
+            executableNames.contains(p.basename(entity.path))) {
+          candidates.add((entity.path, const []));
+        }
+      }
     }
     if (Platform.isWindows) {
       candidates.add(('python.exe', const []));
