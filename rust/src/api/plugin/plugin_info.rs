@@ -1,5 +1,5 @@
 use crate::api::plugin::errors::{PluginError, PluginResult};
-use crate::api::plugin::manifest::Manifest;
+use crate::api::plugin::manifest::{Manifest, PluginRuntime};
 use crate::api::plugin::types::PluginType;
 
 /// Plugin information with validation
@@ -66,12 +66,17 @@ impl PluginInfo {
         let manifest_path_string = manifest_path.to_string_lossy().to_string();
         let manifest = Manifest::from_file(&manifest_path_string).await?;
 
-        // Look for .wasm file
-        let wasm_path = dir_path.join("plugin.wasm");
-        if !wasm_path.exists() {
-            return Err(PluginError::WasmLoadFailed(format!(
-                "WASM file not found: {} (expected: plugin.wasm)",
-                wasm_path.display()
+        // Validate the entry point for the runtime selected in manifest.json.
+        let entry_point = match manifest.runtime {
+            PluginRuntime::Wasm => "plugin.wasm",
+            PluginRuntime::Python => "plugin.py",
+        };
+        let entry_path = dir_path.join(entry_point);
+        if !entry_path.is_file() {
+            return Err(PluginError::InvalidConfiguration(format!(
+                "Add-on entry point not found: {} (expected: {})",
+                entry_path.display(),
+                entry_point
             )));
         }
 
@@ -106,9 +111,12 @@ impl PluginInfo {
             return Ok(false);
         }
 
-        // Check if WASM file still exists
-        let wasm_path = dir_path.join("plugin.wasm");
-        if !wasm_path.exists() {
+        // Check that the runtime-specific entry point still exists.
+        let entry_point = match self.manifest.runtime {
+            PluginRuntime::Wasm => "plugin.wasm",
+            PluginRuntime::Python => "plugin.py",
+        };
+        if !dir_path.join(entry_point).is_file() {
             return Ok(false);
         }
 
@@ -156,12 +164,15 @@ impl PluginInfo {
         // Validate manifest is still valid
         self.manifest.check()?;
 
-        // Validate WASM file exists
-        let wasm_path = path.join("plugin.wasm");
-        if !wasm_path.exists() {
-            return Err(PluginError::WasmLoadFailed(format!(
-                "WASM file not found: {}",
-                wasm_path.display()
+        // Validate the runtime-specific entry point.
+        let entry_point = match self.manifest.runtime {
+            PluginRuntime::Wasm => "plugin.wasm",
+            PluginRuntime::Python => "plugin.py",
+        };
+        if !path.join(entry_point).is_file() {
+            return Err(PluginError::InvalidConfiguration(format!(
+                "Add-on entry point not found: {}",
+                path.join(entry_point).display()
             )));
         }
 
