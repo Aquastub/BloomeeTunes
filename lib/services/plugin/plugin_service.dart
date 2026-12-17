@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:Bloomee/plugins/errors/plugin_exceptions.dart';
 import 'package:Bloomee/services/db/dao/settings_dao.dart';
+import 'package:Bloomee/services/plugin/python_runtime_service.dart';
 import 'package:Bloomee/services/db/db_provider.dart';
 import 'package:Bloomee/src/rust/api/bridge.dart' as bridge;
 import 'package:Bloomee/src/rust/api/plugin/commands.dart';
@@ -33,6 +34,8 @@ import 'package:path/path.dart' as p;
 class PluginService {
   PluginManager? _manager;
   Future<void>? _initializing;
+  final PythonRuntimeService _pythonRuntime = PythonRuntimeService();
+  final Set<String> _pythonLoadedPlugins = <String>{};
 
   /// Whether the service has been initialized.
   bool get isInitialized => _manager != null;
@@ -123,6 +126,12 @@ class PluginService {
     required String pluginId,
     required PluginRequest request,
   }) async {
+    if (_pythonLoadedPlugins.contains(pluginId)) {
+      throw PluginExecutionException(
+        pluginId: pluginId,
+        message: 'Use executePythonPlugin with a JSON request for Python add-ons.',
+      );
+    }
     try {
       final response = await bridge.handlePluginRequest(
         manager: manager,
@@ -138,14 +147,65 @@ class PluginService {
 
   // ── Plugin Lifecycle ───────────────────────────────────────────────────────
 
+  /// Execute a JSON request against a loaded Python add-on.
+  /// The add-on must export handle_request(request: dict).
+  Future<dynamic> executePythonPlugin({
+    required String pluginId,
+    required Map<String, dynamic> request,
+  }) async {
+    if (!_pythonLoadedPlugins.contains(pluginId)) {
+      throw PluginExecutionException(
+        pluginId: pluginId,
+        message: 'Python add-on is not enabled.',
+      );
+    }
+    final pluginsDir = await bridge.getPluginsDir(manager: manager);
+    final pluginDirectory = p.join(pluginsDir, pluginId);
+    return _pythonRuntime.execute(
+      pluginPath: pluginDirectory,
+      request: request,
+      approved: true,
+    );
+  }
+
+  Future<Map<String, dynamic>?> _readInstalledManifest(String pluginId) async {
+    final pluginsDir = await bridge.getPluginsDir(manager: manager);
+    final file = File(p.join(pluginsDir, pluginId, 'manifest.json'));
+    if (!await file.exists()) return null;
+    final decoded = jsonDecode(await file.readAsString());
+    if (decoded is! Map) return null;
+    return Map<String, dynamic>.from(decoded);
+  }
+
   /// Load a plugin by ID and type.
   ///
   /// Throws [PluginExecutionException] if loading fails.
   Future<void> loadPlugin({
     required String pluginId,
     required PluginType pluginType,
+    bool allowPythonExecution = false,
   }) async {
     try {
+      final installedManifest = await _readInstalledManifest(pluginId);
+      if (installedManifest?['runtime'] == 'python') {
+        if (!allowPythonExecution) {
+          throw PluginExecutionException(
+            pluginId: pluginId,
+            message: 'This add-on uses Python, which runs native code with the app’s permissions. Review its source and explicitly approve it before testing.',
+            errorCode: 'PYTHON_PERMISSION_REQUIRED',
+          );
+        }
+        final pluginDirectory = p.join(await bridge.getPluginsDir(manager: manager), pluginId);
+        if (!await File(p.join(pluginDirectory, 'plugin.py')).exists()) {
+          throw PluginExecutionException(
+            pluginId: pluginId,
+            message: 'Python add-on entry point plugin.py was not found.',
+          );
+        }
+        _pythonLoadedPlugins.add(pluginId);
+        log('Enabled Python add-on: $pluginId', name: 'PluginService');
+        return;
+      }
       await bridge.loadPlugin(
         manager: manager,
         pluginId: pluginId,
@@ -167,6 +227,10 @@ class PluginService {
     required PluginType pluginType,
   }) async {
     try {
+      if (_pythonLoadedPlugins.remove(pluginId)) {
+        log('Disabled Python add-on: $pluginId', name: 'PluginService');
+        return;
+      }
       await bridge.unloadPlugin(
         manager: manager,
         pluginId: pluginId,
@@ -270,14 +334,15 @@ class PluginService {
 
   /// Get IDs of currently loaded plugins (synchronous — no FFI overhead).
   List<String> getLoadedPlugins() {
-    return bridge.getLoadedPlugins(manager: manager);
+    return {...bridge.getLoadedPlugins(manager: manager), ..._pythonLoadedPlugins}.toList();
   }
 
   /// Check if a specific plugin is loaded.
   Future<bool> isPluginLoaded({
     required String pluginId,
     required PluginType pluginType,
-  }) {
+  }) async {
+    if (_pythonLoadedPlugins.contains(pluginId)) return true;
     return bridge.isPluginLoaded(
       manager: manager,
       pluginId: pluginId,
@@ -298,8 +363,7 @@ class PluginService {
     required String pluginId,
     required PluginType pluginType,
   }) async {
-    final loaded = await bridge.isPluginLoaded(
-      manager: manager,
+    final loaded = await isPluginLoaded(
       pluginId: pluginId,
       pluginType: pluginType,
     );
@@ -356,6 +420,7 @@ class PluginService {
       _manager = null;
     }
     _initializing = null;
+    _pythonLoadedPlugins.clear();
     log('PluginService disposed', name: 'PluginService');
   }
 
