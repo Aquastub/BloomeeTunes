@@ -5545,6 +5545,7 @@ impl SseDecode for crate::api::plugin::manifest::Manifest {
             id: var_id,
             name: var_name,
             version: var_version,
+            runtime: crate::api::plugin::manifest::PluginRuntime::default(),
             r#type: var_type,
             description: var_description,
             publisher: var_publisher,
