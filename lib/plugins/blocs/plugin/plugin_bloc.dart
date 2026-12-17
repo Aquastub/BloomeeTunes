@@ -199,6 +199,17 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
     }
   }
 
+  /// Sends a JSON test request to an enabled Python add-on.
+  Future<dynamic> runPythonAddon({
+    required String pluginId,
+    required Map<String, dynamic> request,
+  }) {
+    return _pluginService.executePythonPlugin(
+      pluginId: pluginId,
+      request: request,
+    );
+  }
+
   // ── Load Plugin ────────────────────────────────────────────────────────────
 
   Future<void> _onLoadPlugin(

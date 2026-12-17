@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:Bloomee/plugins/blocs/plugin/plugin_bloc.dart';
@@ -13,6 +14,75 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// on the device. The remote catalogue remains in PluginRepositoryView.
 class LocalAddonsScreen extends StatelessWidget {
   const LocalAddonsScreen({super.key});
+
+  Future<void> _runPythonAddon(BuildContext context, String pluginId) async {
+    final controller = TextEditingController(
+      text: '{"command":"ping","payload":{}}',
+    );
+    try {
+      final requestText = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Send Python test request'),
+          content: TextField(
+            controller: controller,
+            minLines: 3,
+            maxLines: 8,
+            decoration: const InputDecoration(
+              labelText: 'JSON request',
+              hintText: '{"command":"ping"}',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: const Text('Run'),
+            ),
+          ],
+        ),
+      );
+      if (requestText == null || !context.mounted) return;
+
+      final decoded = jsonDecode(requestText);
+      if (decoded is! Map) {
+        throw const FormatException('The request must be a JSON object.');
+      }
+      final response = await context.read<PluginBloc>().runPythonAddon(
+            pluginId: pluginId,
+            request: Map<String, dynamic>.from(decoded),
+          );
+      if (!context.mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Python add-on response'),
+          content: SingleChildScrollView(
+            child: SelectableText(
+              const JsonEncoder.withIndent('  ').convert(response),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) {
+        SnackbarService.showMessage('Python test failed: $error');
+      }
+    } finally {
+      controller.dispose();
+    }
+  }
 
   Future<void> _importAddon(BuildContext context) async {
     try {
@@ -183,6 +253,9 @@ class LocalAddonsScreen extends StatelessWidget {
                                 final operation =
                                     state.operationFor(manifest.id);
                                 final busy = operation != null;
+                                final isPython = File(
+                                  '${plugin.pluginPath}/plugin.py',
+                                ).existsSync();
 
                                 return Container(
                                   padding: const EdgeInsets.symmetric(
@@ -250,54 +323,62 @@ class LocalAddonsScreen extends StatelessWidget {
                                               child: CircularProgressIndicator(
                                                   strokeWidth: 2),
                                             )
-                                          : OutlinedButton(
-                                              onPressed: () async {
-                                                final bloc =
-                                                    context.read<PluginBloc>();
-                                                if (loaded) {
-                                                  bloc.add(UnloadPlugin(
-                                                    pluginId: manifest.id,
-                                                    pluginType:
-                                                        plugin.pluginType,
-                                                  ));
-                                                } else {
-                                                  final isPython = await File(
-                                                    '${plugin.pluginPath}/plugin.py',
-                                                  ).exists();
-                                                  var approved = false;
-                                                  if (isPython) {
-                                                    approved = await showDialog<bool>(
-                                                          context: context,
-                                                          builder: (dialogContext) => AlertDialog(
-                                                            title: const Text('Run Python add-on?'),
-                                                            content: const Text(
-                                                              'Python add-ons run native code with ShineStream’s app permissions. They are not isolated like WebAssembly add-ons. Only continue if you trust the publisher and have reviewed the code.',
-                                                            ),
-                                                            actions: [
-                                                              TextButton(
-                                                                onPressed: () => Navigator.pop(dialogContext, false),
-                                                                child: const Text('Cancel'),
+                                          : Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (isPython && loaded)
+                                                  TextButton(
+                                                    onPressed: () => _runPythonAddon(
+                                                      context,
+                                                      manifest.id,
+                                                    ),
+                                                    child: const Text('Run'),
+                                                  ),
+                                                OutlinedButton(
+                                                  onPressed: () async {
+                                                    final bloc = context.read<PluginBloc>();
+                                                    if (loaded) {
+                                                      bloc.add(UnloadPlugin(
+                                                        pluginId: manifest.id,
+                                                        pluginType: plugin.pluginType,
+                                                      ));
+                                                    } else {
+                                                      var approved = false;
+                                                      if (isPython) {
+                                                        approved = await showDialog<bool>(
+                                                              context: context,
+                                                              builder: (dialogContext) => AlertDialog(
+                                                                title: const Text('Run Python add-on?'),
+                                                                content: const Text(
+                                                                  'Python add-ons run native code with ShineStream’s app permissions. They are not isolated like WebAssembly add-ons. Only continue if you trust the publisher and have reviewed the code.',
+                                                                ),
+                                                                actions: [
+                                                                  TextButton(
+                                                                    onPressed: () => Navigator.pop(dialogContext, false),
+                                                                    child: const Text('Cancel'),
+                                                                  ),
+                                                                  FilledButton(
+                                                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                                                    child: const Text('I trust this add-on'),
+                                                                  ),
+                                                                ],
                                                               ),
-                                                              FilledButton(
-                                                                onPressed: () => Navigator.pop(dialogContext, true),
-                                                                child: const Text('I trust this add-on'),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ) ??
-                                                        false;
-                                                  }
-                                                  if (!isPython || approved) {
-                                                    bloc.add(LoadPlugin(
-                                                      pluginId: manifest.id,
-                                                      pluginType: plugin.pluginType,
-                                                      allowPythonExecution: isPython && approved,
-                                                    ));
-                                                  }
-                                                }
-                                              },
-                                              child: Text(
-                                                  loaded ? 'Stop test' : 'Test'),
+                                                            ) ??
+                                                            false;
+                                                      }
+                                                      if (!context.mounted) return;
+                                                      if (!isPython || approved) {
+                                                        bloc.add(LoadPlugin(
+                                                          pluginId: manifest.id,
+                                                          pluginType: plugin.pluginType,
+                                                          allowPythonExecution: isPython && approved,
+                                                        ));
+                                                      }
+                                                    }
+                                                  },
+                                                  child: Text(loaded ? 'Stop test' : 'Test'),
+                                                ),
+                                              ],
                                             ),
                                     ],
                                   ),
