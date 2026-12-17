@@ -44,7 +44,7 @@ pub struct KeyRequirement {
 /// Execution backend selected by a ShineStream add-on manifest.
 /// Missing `runtime` is treated as `wasm` for compatibility with existing .sspl packages.
 #[flutter_rust_bridge::frb]
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum PluginRuntime {
     Wasm,

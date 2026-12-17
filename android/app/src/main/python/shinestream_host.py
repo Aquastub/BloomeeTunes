@@ -1,4 +1,7 @@
-"""ShineStream Python add-on host for the Android Chaquopy runtime."""
+"""Cross-platform ShineStream Python add-on host.
+
+A plugin exports handle_request(request: dict) and returns a JSON-serializable value.
+"""
 import hashlib
 import importlib.util
 import json
@@ -36,3 +39,5 @@ def execute(plugin_directory: str, request_json: str) -> str:
 
     response = handler(request)
     return json.dumps(response, ensure_ascii=False, separators=(",", ":"))
+
+

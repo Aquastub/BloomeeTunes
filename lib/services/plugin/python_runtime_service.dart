@@ -47,26 +47,30 @@ class PythonRuntimeService {
     Object? lastError;
     for (final candidate in candidates) {
       try {
-        final result = await Process.run(
+        final process = await Process.start(
           candidate.$1,
           [...candidate.$2, hostPath, pluginPath],
           workingDirectory: pluginPath,
-          stdinEncoding: utf8,
-          stdoutEncoding: utf8,
-          stderrEncoding: utf8,
           runInShell: false,
-          input: jsonEncode(request),
         );
-        if (result.exitCode != 0) {
-          final detail = result.stderr.toString().trim();
+        process.stdin.write(jsonEncode(request));
+        await process.stdin.flush();
+        await process.stdin.close();
+        final stdoutFuture = process.stdout.transform(utf8.decoder).join();
+        final stderrFuture = process.stderr.transform(utf8.decoder).join();
+        final exitCode = await process.exitCode;
+        final stdout = await stdoutFuture;
+        final stderr = await stderrFuture;
+        if (exitCode != 0) {
+          final detail = stderr.trim();
           throw ProcessException(
             candidate.$1,
             candidate.$2,
-            detail.isEmpty ? result.stdout.toString().trim() : detail,
-            result.exitCode,
+            detail.isEmpty ? stdout.trim() : detail,
+            exitCode,
           );
         }
-        final output = result.stdout.toString().trim();
+        final output = stdout.trim();
         if (output.isEmpty) {
           throw StateError('Python add-on returned an empty response.');
         }
