@@ -219,8 +219,15 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
       await _pluginService.loadPlugin(
         pluginId: event.pluginId,
         pluginType: event.pluginType,
+        allowPythonExecution: event.allowPythonExecution,
       );
-      // State update happens via PluginSystemEvent (pluginLoaded).
+      if (event.allowPythonExecution) {
+        emit(_clearPluginOperation(state, event.pluginId).copyWith(
+          loadedPluginIds: {...state.loadedPluginIds, event.pluginId},
+          clearError: true,
+        ));
+      }
+      // WASM state updates arrive through PluginSystemEvent; Python is tracked by PluginService.
     } on PluginException catch (e) {
       emit(state.copyWith(
         error: e.message,
@@ -264,7 +271,13 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         pluginId: event.pluginId,
         pluginType: event.pluginType,
       );
-      // State update happens via PluginSystemEvent (pluginUnloaded).
+      if (state.loadedPluginIds.contains(event.pluginId)) {
+        emit(_clearPluginOperation(state, event.pluginId).copyWith(
+          loadedPluginIds: _pluginService.getLoadedPlugins().toSet(),
+          clearError: true,
+        ));
+      }
+      // WASM state updates arrive through PluginSystemEvent; Python is tracked by PluginService.
     } on PluginException catch (e) {
       emit(state.copyWith(
         error: e.message,

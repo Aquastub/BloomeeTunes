@@ -10,7 +10,9 @@ sealed class PluginEvent {
 class LoadPlugin extends PluginEvent {
   final String pluginId;
   final PluginType pluginType;
-  const LoadPlugin({required this.pluginId, required this.pluginType});
+  /// Required explicit approval before executing a Python add-on.
+  final bool allowPythonExecution;
+  const LoadPlugin({required this.pluginId, required this.pluginType, this.allowPythonExecution = false});
 }
 
 /// Unload a plugin by ID and type.
