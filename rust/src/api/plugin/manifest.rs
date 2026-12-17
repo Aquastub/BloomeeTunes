@@ -41,6 +41,20 @@ pub struct KeyRequirement {
     pub is_secret: bool,
 }
 
+/// Execution backend selected by a ShineStream add-on manifest.
+/// Missing `runtime` is treated as `wasm` for compatibility with existing .sspl packages.
+#[flutter_rust_bridge::frb]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginRuntime {
+    Wasm,
+    Python,
+}
+
+impl Default for PluginRuntime {
+    fn default() -> Self { Self::Wasm }
+}
+
 #[flutter_rust_bridge::frb]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Manifest {
@@ -49,6 +63,9 @@ pub struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
+    /// Runtime used to execute this add-on. Legacy manifests default to WebAssembly.
+    #[serde(default)]
+    pub runtime: PluginRuntime,
     pub r#type: String,
     pub description: String,
     pub publisher: PluginPublisher,
@@ -166,6 +183,7 @@ impl Manifest {
             id,
             name,
             version,
+            runtime: PluginRuntime::Wasm,
             r#type: plugin_type,
             description,
             publisher,
@@ -219,6 +237,8 @@ impl Manifest {
                     .to_string(),
             ));
         }
+
+        // Runtime is an enum, so unknown runtime values are rejected during deserialization.
 
         // Validate publisher name is not empty
         if self.publisher.name.trim().is_empty() {
@@ -363,6 +383,7 @@ mod tests {
         assert!(manifest.homepage.is_empty());
         assert!(manifest.host_site.is_empty());
         assert!(manifest.capabilities.is_empty());
+        assert_eq!(manifest.runtime, super::PluginRuntime::Wasm);
         manifest.validate().expect("manifest should validate");
     }
 
