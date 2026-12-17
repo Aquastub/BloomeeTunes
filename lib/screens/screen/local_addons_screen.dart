@@ -251,7 +251,7 @@ class LocalAddonsScreen extends StatelessWidget {
                                                   strokeWidth: 2),
                                             )
                                           : OutlinedButton(
-                                              onPressed: () {
+                                              onPressed: () async {
                                                 final bloc =
                                                     context.read<PluginBloc>();
                                                 if (loaded) {

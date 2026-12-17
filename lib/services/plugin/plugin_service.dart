@@ -212,6 +212,8 @@ class PluginService {
         pluginType: pluginType,
       );
       log('Loaded plugin: $pluginId ($pluginType)', name: 'PluginService');
+    } on PluginException {
+      rethrow;
     } catch (e) {
       throw PluginExecutionException(
         pluginId: pluginId,
@@ -219,6 +221,11 @@ class PluginService {
         cause: e,
       );
     }
+  }
+
+  Future<bool> isPythonPlugin(String pluginId) async {
+    final manifest = await _readInstalledManifest(pluginId);
+    return manifest?['runtime'] == 'python';
   }
 
   /// Unload a plugin by ID and type.

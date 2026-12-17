@@ -171,23 +171,12 @@ pub async fn install_packed_plugin(
         }
     }
 
-    if should_load && manifest.runtime == PluginRuntime::Python {
-        cleanup().await;
-        return Ok(PluginInstallResult {
-            status: PluginInstallStatus::Failed,
-            plugin_id: manifest.id,
-            error: Some(
-                "Python add-ons are recognized, but the Python execution bridge is not enabled in this build yet.".to_string()
-            ),
-        });
-    }
-
     let install_res = install_plugin(&temp_plugin_dir, &manifest, plugins_dir).await;
     cleanup().await;
 
     let (plugin_id, status) = install_res?;
 
-    if should_load {
+    if should_load && manifest.runtime == PluginRuntime::Wasm {
         if let Some(plugin_mgr) = manager {
             let plugin_type = get_plugin_type_from_string(manifest.plugin_type())
                 .ok_or_else(|| anyhow::anyhow!("Unknown type: {}", manifest.plugin_type()))?;

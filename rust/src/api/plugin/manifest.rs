@@ -65,6 +65,7 @@ pub struct Manifest {
     pub version: String,
     /// Runtime used to execute this add-on. Legacy manifests default to WebAssembly.
     #[serde(default)]
+    #[flutter_rust_bridge::frb(ignore)]
     pub runtime: PluginRuntime,
     pub r#type: String,
     pub description: String,

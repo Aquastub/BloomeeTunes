@@ -387,7 +387,9 @@ class PluginBloc extends Bloc<PluginEvent, PluginState> {
         return;
       }
 
-      if (event.shouldLoad && isSuccess) {
+      if (event.shouldLoad &&
+          isSuccess &&
+          !await _pluginService.isPythonPlugin(result.pluginId)) {
         await _persistAutoLoadSafe(
             {..._preferredAutoLoadIds, result.pluginId});
       }
