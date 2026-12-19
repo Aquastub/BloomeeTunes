@@ -13,7 +13,7 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 
 
 android {
-    namespace = "ls.bloomee.musicplayer"
+    namespace = "com.aquastub.shinestream"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -32,7 +32,7 @@ android {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "ls.bloomee.musicplayer"
+        applicationId = "com.aquastub.shinestream"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Chaquopy 16.1 requires API 24. Android 7.0+ remains supported.
@@ -93,6 +93,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep debug installs separate from the release app.
+            applicationIdSuffix = "dbg"
+        }
         release {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
